@@ -50,6 +50,13 @@
       "when": 1795626642758,
       "tag": "0006_schema_catchup",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796749704617,
+      "tag": "0007_expense_split",
+      "breakpoints": true
     }
   ]
 }

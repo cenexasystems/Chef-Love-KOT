@@ -1054,8 +1054,15 @@ export function adminOp(op: string, a: Args) {
         if (!(amount > 0)) throw new ApiError("Enter an amount greater than zero.");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError("Pick a valid date.");
         const mode = String(a.paymentMode);
+        const paymentMode = ["cash", "upi", "card", "split"].includes(mode) ? mode : "cash";
+        const cashAmount = paymentMode === "split" ? round2(num(a.cashAmount)) : 0;
+        const cardAmount = paymentMode === "split" ? round2(num(a.cardAmount)) : 0;
+        if (paymentMode === "split") {
+          if (!(cashAmount > 0) || !(cardAmount > 0)) throw new ApiError("Split payment needs both a cash and a card amount.");
+          if (round2(cashAmount + cardAmount) !== amount) throw new ApiError("Cash and card must add up to the expense amount.");
+        }
         const category = await ensureExpenseCategory(tx, str(a.category, 40) || "General", now);
-        const fields = { title, category, amount, paymentMode: ["cash", "upi", "card", "split"].includes(mode) ? mode : "cash", notes: str(a.notes, 300), expenseDate: date };
+        const fields = { title, category, amount, paymentMode, cashAmount, cardAmount, notes: str(a.notes, 300), expenseDate: date };
         if (id) {
           await must(tx.select().from(expenses).where(eq(expenses.id, id)), "Expense");
           const [x] = await tx.update(expenses).set(fields).where(eq(expenses.id, id)).returning();

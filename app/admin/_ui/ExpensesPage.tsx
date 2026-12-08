@@ -7,7 +7,7 @@ import { expenseStats, rangeOf, type Period } from "@/lib/analytics";
 import { useAdmin } from "./Store";
 import { Badge, Btn, Card, Empty, DateRange, Field, Icon, Kpi, Modal, Page, PageHead, Pills, SearchBox, cx, downloadExcel, inputCls } from "./kit";
 
-type Form = { id?: string; title: string; category: string; amount: string; paymentMode: string; notes: string; expenseDate: string };
+type Form = { id?: string; title: string; category: string; amount: string; paymentMode: string; cashAmount: string; cardAmount: string; notes: string; expenseDate: string };
 
 const MODES = [
   ["cash", "Cash"],
@@ -48,10 +48,19 @@ export default function ExpensesPage() {
     setNewCat(null);
     setForm(
       e
-        ? { id: e.id, title: e.title, category: e.category, amount: String(e.amount), paymentMode: e.paymentMode, notes: e.notes, expenseDate: e.expenseDate }
-        : { title: "", category: s.expenseCategories[0]?.name ?? "General", amount: "", paymentMode: "cash", notes: "", expenseDate: shopToday() },
+        ? { id: e.id, title: e.title, category: e.category, amount: String(e.amount), paymentMode: e.paymentMode, cashAmount: e.cashAmount ? String(e.cashAmount) : "", cardAmount: e.cardAmount ? String(e.cardAmount) : "", notes: e.notes, expenseDate: e.expenseDate }
+        : { title: "", category: s.expenseCategories[0]?.name ?? "General", amount: "", paymentMode: "cash", cashAmount: "", cardAmount: "", notes: "", expenseDate: shopToday() },
     );
   };
+
+  /* split works as it does in Billing: typing one half fills the other with what is left */
+  const total = Number(form?.amount) || 0;
+  const rest = (v: string) => (v === "" ? "" : String(Math.max(0, Math.round((total - (Number(v) || 0)) * 100) / 100)));
+  const sCash = Number(form?.cashAmount) || 0;
+  const sCard = Number(form?.cardAmount) || 0;
+  const splitOff = Math.round((total - sCash - sCard) * 100) / 100;
+  const splitBad = form?.paymentMode === "split" && (!(sCash > 0) || !(sCard > 0) || splitOff !== 0);
+  const splitText = (e: Expense) => (e.paymentMode === "split" && (e.cashAmount || e.cardAmount) ? `Cash ${rupee(e.cashAmount)} · Card ${rupee(e.cardAmount)}` : "");
 
   /* creates the category for real (it is on the shop's list from now on) and selects it */
   const addCat = async () => {
@@ -77,8 +86,8 @@ export default function ExpensesPage() {
 
   /* Download the filtered expense log as an Excel workbook. */
   const exportExcel = () => {
-    const head = ["Date", "Title", "Category", "Paid by", "Amount", "Notes"];
-    const body = st.rows.map((e) => [ddmmyyyy(e.expenseDate), e.title, e.category, e.paymentMode.toUpperCase(), e.amount, e.notes]);
+    const head = ["Date", "Title", "Category", "Paid by", "Amount", "Split cash", "Split card", "Notes"];
+    const body = st.rows.map((e) => [ddmmyyyy(e.expenseDate), e.title, e.category, e.paymentMode.toUpperCase(), e.amount, e.cashAmount || "", e.cardAmount || "", e.notes]);
     const breakdown: (string | number)[][] = [["Category", "Amount", "Share"], ...st.breakdown.map((b) => [b.category, b.amount, `${Math.round((b.amount / (st.total || 1)) * 100)}%`])];
     downloadExcel(`expenses-${new Date().toISOString().slice(0, 10)}.xlsx`, [
       { name: "Expenses", rows: [head, ...body] },
@@ -169,7 +178,10 @@ export default function ExpensesPage() {
                       <td className={td}>
                         <Badge tone="orange">{e.category}</Badge>
                       </td>
-                      <td className={cx(td, "uppercase text-slate-500")}>{e.paymentMode}</td>
+                      <td className={cx(td, "text-slate-500")}>
+                        <span className="uppercase">{e.paymentMode}</span>
+                        {splitText(e) && <span className="block whitespace-nowrap text-[11.5px] text-slate-400">{splitText(e)}</span>}
+                      </td>
                       <td className={cx(td, "text-right font-bold text-slate-900")}>{rupee(e.amount)}</td>
                       <td className={cx(td, "text-right")}>
                         <span className="inline-flex gap-3 text-[11px] font-extrabold uppercase">
@@ -239,7 +251,7 @@ export default function ExpensesPage() {
         footer={
           <>
             <Btn onClick={() => setForm(null)}>Cancel</Btn>
-            <Btn kind="red" onClick={save} disabled={busy}>
+            <Btn kind="red" onClick={save} disabled={busy || splitBad}>
               {form?.id ? "Save changes" : "Add expense"}
             </Btn>
           </>
@@ -291,6 +303,25 @@ export default function ExpensesPage() {
                 ))}
               </select>
             </Field>
+            {form.paymentMode === "split" && (
+              <div className="space-y-2 sm:col-span-2">
+                <p className="text-[12.5px] text-slate-500">Part paid in cash and part by card — enter how much of each.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Cash (₹) *">
+                    <input className={inputCls} type="number" min={0} step="0.01" inputMode="decimal" value={form.cashAmount} onChange={(e) => setForm({ ...form, cashAmount: e.target.value, cardAmount: rest(e.target.value) })} />
+                  </Field>
+                  <Field label="Card (₹) *">
+                    <input className={inputCls} type="number" min={0} step="0.01" inputMode="decimal" value={form.cardAmount} onChange={(e) => setForm({ ...form, cardAmount: e.target.value, cashAmount: rest(e.target.value) })} />
+                  </Field>
+                </div>
+                {(sCash > 0 || sCard > 0) && (
+                  <p className={cx("flex justify-between text-[13px] font-semibold", splitBad ? "text-red-600" : "text-emerald-600")}>
+                    <span>{splitOff === 0 ? (splitBad ? "Split needs both cash and card" : "Adds up to the amount") : splitOff > 0 ? "Still to account for" : "Over by"}</span>
+                    <span>{rupee(splitOff === 0 ? total : Math.abs(splitOff))}</span>
+                  </p>
+                )}
+              </div>
+            )}
             <Field label="Notes" className="sm:col-span-2">
               <textarea className={cx(inputCls, "h-20 py-2")} value={form.notes} maxLength={300} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </Field>

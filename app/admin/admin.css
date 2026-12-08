@@ -456,6 +456,16 @@ html:has(.adm) {
   color: #555;
 }
 
+/* A grid item is as wide as its widest content unless told otherwise, so a wide
+   table stretched its whole card off the side of a phone, where .adm-app clips it
+   and there is nothing to swipe. Let items shrink; the table then scrolls inside
+   its own wrapper. In the base layer so a min-w-* utility still wins. */
+@layer base {
+  .adm main .grid > * {
+    min-width: 0;
+  }
+}
+
 /* ---------- wide tables on a phone: make the sideways scroll obvious ----------
    The tables are wider than a phone and swipe left and right inside their card.
    Say so, keep the first column (the name) in place while the rest moves, and

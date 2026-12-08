@@ -1055,7 +1055,7 @@ export function adminOp(op: string, a: Args) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError("Pick a valid date.");
         const mode = String(a.paymentMode);
         const category = await ensureExpenseCategory(tx, str(a.category, 40) || "General", now);
-        const fields = { title, category, amount, paymentMode: ["cash", "upi", "card", "bank"].includes(mode) ? mode : "cash", notes: str(a.notes, 300), expenseDate: date };
+        const fields = { title, category, amount, paymentMode: ["cash", "upi", "card", "split"].includes(mode) ? mode : "cash", notes: str(a.notes, 300), expenseDate: date };
         if (id) {
           await must(tx.select().from(expenses).where(eq(expenses.id, id)), "Expense");
           const [x] = await tx.update(expenses).set(fields).where(eq(expenses.id, id)).returning();

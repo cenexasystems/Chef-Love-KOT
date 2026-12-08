@@ -13,7 +13,7 @@ const MODES = [
   ["cash", "Cash"],
   ["upi", "UPI"],
   ["card", "Card"],
-  ["bank", "Bank"],
+  ["split", "Split"],
 ] as const;
 const th = "px-4 py-3 text-left text-[10.5px] font-bold uppercase tracking-[0.12em] text-slate-500 whitespace-nowrap";
 const td = "px-4 py-3 text-[13px]";

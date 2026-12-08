@@ -126,6 +126,7 @@ export type Expense = {
   amount: number;
   paymentMode: string;
   cashAmount: number;
+  upiAmount: number;
   cardAmount: number;
   notes: string;
   /** YYYY-MM-DD */

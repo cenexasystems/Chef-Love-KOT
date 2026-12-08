@@ -1,0 +1,1 @@
+ALTER TABLE "expenses" ADD COLUMN "upi_amount" numeric(12, 2) DEFAULT 0 NOT NULL;
